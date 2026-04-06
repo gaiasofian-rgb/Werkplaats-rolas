@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Rolas Werkplaats App</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rolas Werkplaats">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+<style>
+*{-webkit-tap-highlight-color:transparent;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;font-family:'Sora',sans-serif;margin:0}
+body{background:#f0f4f8}
+#app{height:100vh;height:100dvh;display:flex;flex-direction:column;position:relative}
+.app-header{background:linear-gradient(135deg,#0c2340 0%,#1a4a7e 100%);color:white;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;box-shadow:0 2px 16px rgba(12,35,64,0.35)}
+.header-logo{display:flex;align-items:center;gap:10px}
+.header-icon{width:36px;height:36px;background:rgba(255,255,255,0.15);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.header-title{font-size:17px;font-weight:700;letter-spacing:-0.3px}
+.header-sub{font-size:11px;opacity:0.65;font-weight:400}
+.header-role{background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.25);border-radius:20px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;transition:all 0.2s}
+.header-role:hover{background:rgba(255,255,255,0.25)}
+.content-area{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:8px}
+.bottom-nav{display:flex;background:white;border-top:1px solid #e8edf3;padding:6px 8px calc(6px + env(safe-area-inset-bottom));flex-shrink:0;box-shadow:0 -4px 20px rgba(0,0,0,0.06)}
+.nav-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px;cursor:pointer;border-radius:12px;margin:0 2px;transition:all 0.2s;font-size:10.5px;color:#9aabb8;font-weight:600;position:relative}
+.nav-item.active{color:#0c2340}
+.nav-item.active .nav-pill{background:rgba(12,35,64,0.09);border-radius:10px;width:52px;display:flex;justify-content:center}
+.nav-icon{font-size:22px;line-height:1;padding:2px 8px}
+.nav-badge{position:absolute;top:4px;right:calc(50% - 18px);background:#ef4444;color:white;border-radius:10px;font-size:9px;font-weight:700;padding:1px 5px;min-width:16px;text-align:center}
+.card{background:white;border-radius:16px;padding:16px;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,0.07),0 0 0 1px rgba(0,0,0,0.03)}
+.card-title{font-size:15px;font-weight:700;color:#0c2340;margin-bottom:4px}
+.card-meta{font-size:12px;color:#7a8fa6;display:flex;align-items:center;gap:6px}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.badge::before{content:'●';font-size:7px;line-height:1}
+.b-red{background:#fde8e8;color:#c0392b}
+.b-amber{background:#fef3c7;color:#92400e}
+.b-blue{background:#dbeafe;color:#1e40af}
+.b-green{background:#d1fae5;color:#065f46}
+.b-purple{background:#ede9fe;color:#5b21b6}
+.b-gray{background:#f1f5f9;color:#475569}
+.fab{position:fixed;bottom:calc(88px + env(safe-area-inset-bottom));right:20px;width:56px;height:56px;background:linear-gradient(135deg,#f97316,#ea580c);color:white;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;box-shadow:0 4px 16px rgba(249,115,22,0.45);cursor:pointer;z-index:50;border:none;transition:transform 0.15s,box-shadow 0.15s;line-height:1}
+.fab:active{transform:scale(0.9)}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:200;display:flex;align-items:flex-end;backdrop-filter:blur(2px)}
+.modal-sheet{background:white;border-radius:24px 24px 0 0;padding:24px 20px calc(24px + env(safe-area-inset-bottom));width:100%;max-height:92vh;overflow-y:auto;animation:slideUp 0.3s cubic-bezier(0.32,0.72,0,1)}
+.modal-handle{width:40px;height:4px;background:#e2e8f0;border-radius:2px;margin:0 auto 20px}
+.modal-title{font-size:20px;font-weight:800;color:#0c2340;margin-bottom:20px}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.form-group{margin-bottom:16px}
+.form-label{display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:6px}
+.form-label span{color:#ef4444}
+.form-input,.form-select,.form-textarea{width:100%;padding:12px 14px;border:1.5px solid #e5e7eb;border-radius:12px;font-size:15px;font-family:'Sora',sans-serif;color:#111827;background:#f9fafb;outline:none;-webkit-appearance:none;transition:border-color 0.2s,box-shadow 0.2s}
+.form-input:focus,.form-select:focus,.form-textarea:focus{border-color:#0c2340;box-shadow:0 0 0 3px rgba(12,35,64,0.1);background:white}
+.form-textarea{min-height:90px;resize:none}
+.form-select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%236b7280'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:18px;padding-right:38px}
+.btn-primary{width:100%;padding:14px;background:linear-gradient(135deg,#0c2340,#1a4a7e);color:white;border:none;border-radius:14px;font-size:16px;font-weight:700;font-family:'Sora',sans-serif;cursor:pointer;transition:opacity 0.2s,transform 0.1s}
+.btn-primary:active{opacity:0.9;transform:scale(0.98)}
+.btn-secondary{width:100%;padding:13px;background:#f1f5f9;color:#475569;border:none;border-radius:14px;font-size:15px;font-weight:600;font-family:'Sora',sans-serif;cursor:pointer;margin-top:10px}
+.btn-danger{width:100%;padding:13px;background:#fde8e8;color:#c0392b;border:none;border-radius:14px;font-size:15px;font-weight:600;font-family:'Sora',sans-serif;cursor:pointer;margin-top:10px}
+.status-flow{display:flex;align-items:center;gap:3px;flex-wrap:wrap;margin:8px 0}
+.stp{font-size:11px;font-weight:600;padding:3px 8px;border-radius:6px;background:#f1f5f9;color:#9aabb8}
+.stp.done{background:#d1fae5;color:#065f46}
+.stp.current{background:#0c2340;color:white}
+.stp-arrow{color:#d1d5db;font-size:11px}
+.section-pad{padding:16px 16px 0}
+.section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.section-title{font-size:21px;font-weight:800;color:#0c2340}
+.section-count{font-size:13px;color:#7a8fa6;font-weight:500}
+.filter-row{display:flex;gap:7px;overflow-x:auto;padding-bottom:12px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.filter-row::-webkit-scrollbar{display:none}
+.ftab{flex-shrink:0;padding:6px 14px;border-radius:20px;font-size:12.5px;font-weight:600;border:1.5px solid #e2e8f0;background:white;color:#7a8fa6;cursor:pointer;transition:all 0.15s;font-family:'Sora',sans-serif}
+.ftab.active{background:#0c2340;color:white;border-color:#0c2340}
+.toast{position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-90px);background:#1e293b;color:white;padding:12px 22px;border-radius:14px;font-size:14px;font-weight:600;z-index:9999;transition:transform 0.35s cubic-bezier(0.32,0.72,0,1);white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,0.25)}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.toast.success{background:#065f46}
+.toast.error{background:#991b1b}
+.login-bg{height:100vh;height:100dvh;background:linear-gradient(160deg,#0c2340 0%,#1a4a7e 50%,#2563aa 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 24px;position:relative;overflow:hidden}
+.login-bg::before{content:'';position:absolute;width:400px;height:400px;border-radius:50%;background:rgba(255,255,255,0.04);top:-100px;right:-100px}
+.login-bg::after{content:'';position:absolute;width:300px;height:300px;border-radius:50%;background:rgba(249,115,22,0.08);bottom:-80px;left:-80px}
+.login-logo{width:80px;height:80px;background:rgba(255,255,255,0.12);border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:40px;margin-bottom:24px;border:2px solid rgba(255,255,255,0.15)}
+.login-title{font-size:28px;font-weight:800;color:white;text-align:center;margin-bottom:8px}
+.login-sub{font-size:15px;color:rgba(255,255,255,0.6);text-align:center;margin-bottom:40px}
+.role-btn{width:100%;padding:20px;background:rgba(255,255,255,0.1);border:1.5px solid rgba(255,255,255,0.2);border-radius:18px;color:white;font-size:18px;font-weight:700;font-family:'Sora',sans-serif;cursor:pointer;display:flex;align-items:center;gap:16px;margin-bottom:14px;transition:all 0.2s;backdrop-filter:blur(10px)}
+.role-btn:active{background:rgba(255,255,255,0.2);transform:scale(0.98)}
+.role-btn-icon{width:44px;height:44px;background:rgba(255,255,255,0.15);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+.role-btn-text{text-align:left}
+.role-btn-sub{font-size:12px;font-weight:400;opacity:0.65;display:block;margin-top:2px}
+.pin-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:300;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+.pin-box{background:white;border-radius:24px;padding:32px;width:320px;text-align:center}
+.pin-title{font-size:20px;font-weight:800;color:#0c2340;margin-bottom:8px}
+.pin-sub{font-size:13px;color:#7a8fa6;margin-bottom:24px}
+.pin-display{font-size:40px;letter-spacing:12px;color:#0c2340;font-weight:700;margin-bottom:24px;min-height:52px}
+.pin-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pin-key{padding:18px;background:#f1f5f9;border-radius:14px;font-size:22px;font-weight:700;color:#0c2340;cursor:pointer;border:none;font-family:'Sora',sans-serif;transition:background 0.15s}
+.pin-key:active{background:#e2e8f0}
+.pin-key.del{background:#fee2e2;color:#c0392b}
+.pin-key.ok{background:#0c2340;color:white;grid-column:2/4}
+.empty-state{text-align:center;padding:60px 24px;color:#9aabb8}
+.empty-icon{font-size:52px;margin-bottom:14px}
+.empty-text{font-size:15px;font-weight:500}
+.empty-sub{font-size:13px;margin-top:6px;opacity:0.7}
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.info-cell{background:#f8fafc;border-radius:10px;padding:8px 12px}
+.info-label{font-size:11px;color:#9aabb8;font-weight:600;text-transform:uppercase;letter-spacing:0.04em}
+.info-value{font-size:13px;color:#0c2340;font-weight:600;margin-top:2px}
+.admin-select{font-size:12px;padding:5px 26px 5px 10px;border:1.5px solid #e2e8f0;border-radius:8px;background:#f9fafb;color:#374151;font-family:'Sora',sans-serif;cursor:pointer;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%236b7280'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 6px center;background-size:14px;font-weight:600}
+.setup-screen{height:100vh;height:100dvh;overflow-y:auto;background:#f0f4f8;padding:0}
+.setup-inner{max-width:640px;margin:0 auto;padding:32px 20px 60px}
+.setup-logo{display:flex;flex-direction:column;align-items:center;margin-bottom:32px}
+.setup-icon{width:70px;height:70px;background:linear-gradient(135deg,#0c2340,#1a4a7e);border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:34px;margin-bottom:14px}
+.setup-title{font-size:24px;font-weight:800;color:#0c2340;text-align:center}
+.setup-sub{font-size:14px;color:#64748b;text-align:center;margin-top:6px;line-height:1.5}
+.setup-step{background:white;border-radius:18px;padding:20px;margin-bottom:16px;box-shadow:0 1px 4px rgba(0,0,0,0.06)}
+.setup-step-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.step-num{width:32px;height:32px;background:linear-gradient(135deg,#0c2340,#1a4a7e);color:white;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;flex-shrink:0}
+.step-title{font-size:16px;font-weight:700;color:#0c2340}
+.step-sub{font-size:12px;color:#7a8fa6;margin-top:1px}
+.info-box{background:#e8f0fb;border-radius:12px;padding:12px 14px;font-size:13px;color:#1a4a7e;line-height:1.5;margin-bottom:14px}
+.info-box a{color:#1a4a7e;font-weight:700;text-decoration:underline}
+.agenda-day{font-size:11px;font-weight:800;color:#7a8fa6;text-transform:uppercase;letter-spacing:0.08em;padding:14px 16px 4px;position:sticky;top:0;background:#f0f4f8;z-index:5}
+.agenda-card{background:white;border-radius:16px;padding:14px 16px;margin-bottom:8px;display:flex;gap:12px;align-items:flex-start;box-shadow:0 1px 4px rgba(0,0,0,0.06)}
+.agenda-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;margin-top:5px}
+.agenda-dot.urgent{background:#ef4444}
+.agenda-dot.normal{background:#f59e0b}
+.agenda-dot.done{background:#10b981}
+.swipe-hint{font-size:11px;color:#9aabb8;text-align:center;padding:8px 0 4px}
+.divider{height:1px;background:#f1f5f9;margin:4px 0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// =================== CONFIG ===================
+const RECIPIENT_EMAIL = 'Gaia.naastepad@rolas.nl';
+const APP_TITLE = 'Rolas Werkplaats App';
+const DEFAULT_ADMIN_PIN = '1234';
+
+const ARTIKELEN = [
+  'Schroeven M6 x 30mm','Schroeven M8 x 50mm','Schroeven M10 x 60mm',
+  'Bouten M6 x 40mm','Bouten M8 x 60mm','Bouten M10 x 80mm',
+  'Moeren M6','Moeren M8','Moeren M10',
+  'Sluitringen M6','Sluitringen M8','Sluitringen M10',
+  'Kabelbinders 200mm','Kabelbinders 300mm','Kabelbinders 400mm',
+  'Isolatietape rood','Isolatietape blauw','Isolatietape zwart','Isolatietape geel',
+  'Ducttape grijs','Ducttape zwart',
+  'WD-40 400ml','Kruipsmeer spray','Ontvetter spray',
+  'Siliconen kit wit','Siliconen kit grijs','Siliconen kit transparant',
+  'Epoxy lijm 2-component','Secondenlijm','Montagelijm',
+  'Schuurpapier P80','Schuurpapier P120','Schuurpapier P180','Schuurpapier P240',
+  'Poetsdoeken (pak 20 stuks)','Schoonmaakmiddel 1L',
+  'Wegwerphandschoenen maat M','Wegwerphandschoenen maat L','Wegwerphandschoenen maat XL',
+  'Montagehandschoenen maat M','Montagehandschoenen maat L','Montagehandschoenen maat XL',
+  'Veiligheidsbril helder','Veiligheidsbril getint',
+  'Gehoorbescherming oordoppen (10 paar)','Gehoorbescherming kappen',
+  'Stofmasker FFP1 (10 stuks)','Stofmasker FFP2 (10 stuks)','Stofmasker FFP3 (5 stuks)',
+  'Veiligheidsschoenen maat 40','Veiligheidsschoenen maat 41','Veiligheidsschoenen maat 42',
+  'Veiligheidsschoenen maat 43','Veiligheidsschoenen maat 44','Veiligheidsschoenen maat 45',
+  'Werkkleding overall maat S','Werkkleding overall maat M','Werkkleding overall maat L',
+  'Werkkleding overall maat XL','Werkkleding overall maat XXL',
+  'Reflecterend vest maat M','Reflecterend vest maat L','Reflecterend vest maat XL',
+  'Slijpschijf 115mm','Slijpschijf 125mm','Slijpschijf 230mm',
+  'Doorslijpschijf 115mm','Doorslijpschijf 125mm',
+  'Boor HSS 6mm','Boor HSS 8mm','Boor HSS 10mm','Boor HSS 12mm',
+  'Boor beton 6mm','Boor beton 8mm','Boor beton 10mm',
+  'Boor hout 6mm','Boor hout 8mm','Boor hout 10mm',
+  'Zaagblad reciprozaag hout','Zaagblad reciprozaag metaal',
+  'Spijkers 50mm (doos)','Spijkers 80mm (doos)',
+  'Ankerbouten M8','Ankerbouten M10',
+  'Pluggen 6mm (100 stuks)','Pluggen 8mm (100 stuks)','Pluggen 10mm (50 stuks)',
+  'Elektriciteitsdraad 1.5mm² (rol)','Elektriciteitsdraad 2.5mm² (rol)',
+  'Zekeringen 10A','Zekeringen 16A','Zekeringen 20A',
+  'Smeermiddel universeel 500ml','Hydraulische olie 1L',
+  'Spanriemen 5m','Spanriemen 10m','Spanband met ratels',
+  'PVC buis 32mm','PVC buis 50mm','PVC koppeling 32mm',
+  'Tie-wraps staal 200mm','Folie/afdekzeil 4x6m'
+].sort();
+
+// =================== STATE ===================
+let state = {
+  screen: 'loading', // loading | setup | login | app | pin
+  role: null,
+  tab: 'gereedschap',
+  filter: {gereedschap:'Alles', incidenten:'Alles', bestellingen:'Alles'},
+  data: {gereedschap:[], incidenten:[], bestellingen:[], agenda:[]},
+  modal: null,
+  pinTarget: null,
+  pinInput: '',
+  cfg: null
+};
+
+let db = null;
+let unsubscribers = {};
+
+// =================== INIT ===================
+function loadConfig(){
+  try{
+    const raw = localStorage.getItem('rolas_cfg');
+    return raw ? JSON.parse(raw) : null;
+  }catch(e){return null;}
+}
+
+function saveConfig(cfg){
+  localStorage.setItem('rolas_cfg', JSON.stringify(cfg));
+}
+
+async function init(){
+  state.cfg = loadConfig();
+  if(!state.cfg || !state.cfg.firebaseConfig){
+    state.screen = 'setup';
+    render();
+    return;
+  }
+  // Init Firebase
+  try{
+    if(!firebase.apps.length) firebase.initializeApp(state.cfg.firebaseConfig);
+    db = firebase.firestore();
+    // Init EmailJS
+    if(state.cfg.emailjsPublicKey){
+      emailjs.init(state.cfg.emailjsPublicKey);
+    }
+    state.screen = 'login';
+    render();
+  }catch(e){
+    state.screen = 'setup';
+    render();
+    showToast('Firebase fout: '+e.message,'error');
+  }
+}
+
+// =================== FIREBASE ===================
+function listenCollection(name, cb){
+  if(unsubscribers[name]) unsubscribers[name]();
+  unsubscribers[name] = db.collection(name)
+    .orderBy('createdAt','desc')
+    .onSnapshot(snap=>{
+      state.data[name] = snap.docs.map(d=>({id:d.id,...d.data()}));
+      if(state.screen==='app') render();
+    }, err=>{
+      console.error('Listen error',name,err);
+    });
+}
+
+function startListeners(){
+  listenCollection('gereedschap', ()=>{});
+  listenCollection('incidenten', ()=>{});
+  listenCollection('bestellingen', ()=>{});
+  listenCollection('agenda', ()=>{});
+}
+
+function stopListeners(){
+  Object.values(unsubscribers).forEach(u=>u&&u());
+  unsubscribers = {};
+}
+
+async function addDoc(col, data){
+  const doc = {
+    ...data,
+    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  };
+  return db.collection(col).add(doc);
+}
+
+async function updateDoc(col, id, data){
+  return db.collection(col).doc(id).update({
+    ...data,
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  });
+}
+
+async function deleteDoc(col, id){
+  return db.collection(col).doc(id).delete();
+}
+
+// =================== EMAIL ===================
+async function sendEmail(subject, body){
+  if(!state.cfg || !state.cfg.emailjsServiceId || !state.cfg.emailjsTemplateId) return;
+  try{
+    await emailjs.send(
+      state.cfg.emailjsServiceId,
+      state.cfg.emailjsTemplateId,
+      {
+        to_email: RECIPIENT_EMAIL,
+        subject: subject,
+        message: body,
+        app_name: APP_TITLE
+      }
+    );
+  }catch(e){
+    console.warn('Email niet verzonden:',e);
+  }
+}
+
+// =================== RENDER ===================
+function render(){
+  const app = document.getElementById('app');
+  if(state.screen==='loading'){
+    app.innerHTML=`<div style="height:100vh;display:flex;align-items:center;justify-content:center;background:#0c2340">
+      <div style="text-align:center;color:white">
+        <div style="font-size:50px;margin-bottom:16px">🔧</div>
+        <div style="font-size:18px;font-weight:700;font-family:Sora,sans-serif">Laden...</div>
+      </div>
+    </div>`;
+    return;
+  }
+  if(state.screen==='setup'){ renderSetup(); return; }
+  if(state.screen==='login'){ renderLogin(); return; }
+  if(state.screen==='app'){ renderApp(); return; }
+}
+
+// =================== SETUP SCREEN ===================
+function renderSetup(){
+  const app = document.getElementById('app');
+  app.innerHTML = `<div class="setup-screen">
+  <div class="setup-inner">
+    <div class="setup-logo">
+      <div class="setup-icon">🔧</div>
+      <div class="setup-title">${APP_TITLE}</div>
+      <div class="setup-sub">Éénmalige installatie — volg de stappen hieronder.<br>Dit duurt ongeveer 10 minuten.</div>
+    </div>
+
+    <!-- STAP 1: FIREBASE -->
+    <div class="setup-step">
+      <div class="setup-step-head">
+        <div class="step-num">1</div>
+        <div><div class="step-title">Firebase instellen</div><div class="step-sub">Gratis database voor je app</div></div>
+      </div>
+      <div class="info-box">
+        📋 <strong>Stap voor stap:</strong><br>
+        1. Ga naar <a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a><br>
+        2. Klik op <strong>"Project toevoegen"</strong> → noem het "Rolas Werkplaats" → Doorgaan<br>
+        3. Schakel Google Analytics <strong>UIT</strong> → Project aanmaken<br>
+        4. Klik op <strong>&lt;/&gt; Web</strong> → Naam: "werkplaats" → App registreren<br>
+        5. Kopieer de tekst tussen <code>firebaseConfig = {</code> en de sluitende <code>};</code><br>
+        6. Ga naar <strong>Firestore Database</strong> → Database maken → Testmodus → Enable<br>
+        7. Plak de config hieronder
+      </div>
+      <div class="form-group">
+        <label class="form-label">Firebase configuratie (plak hier de {...} config) <span>*</span></label>
+        <textarea class="form-textarea" id="fbConfig" style="min-height:120px;font-size:12px;font-family:monospace" placeholder='{\n  "apiKey": "...",\n  "authDomain": "...",\n  "projectId": "...",\n  ...\n}'></textarea>
+      </div>
+    </div>
+
+    <!-- STAP 2: EMAILJS -->
+    <div class="setup-step">
+      <div class="setup-step-head">
+        <div class="step-num">2</div>
+        <div><div class="step-title">E-mailmeldingen instellen</div><div class="step-sub">Via EmailJS (gratis)</div></div>
+      </div>
+      <div class="info-box">
+        📋 <strong>Stap voor stap:</strong><br>
+        1. Ga naar <a href="https://dashboard.emailjs.com" target="_blank">dashboard.emailjs.com</a> → Maak gratis account<br>
+        2. Ga naar <strong>Email Services</strong> → Add New Service → Outlook → Connect Account<br>
+        3. Ga naar <strong>Email Templates</strong> → Create New Template<br>
+        4. Stel de template in:<br>
+        &nbsp;&nbsp;• <strong>To:</strong> {{to_email}}<br>
+        &nbsp;&nbsp;• <strong>Subject:</strong> {{subject}}<br>
+        &nbsp;&nbsp;• <strong>Body:</strong> {{message}}<br>
+        5. Sla op. Kopieer de <strong>Service ID</strong> en <strong>Template ID</strong><br>
+        6. Ga naar <strong>Account</strong> → kopieer <strong>Public Key</strong>
+      </div>
+      <div class="form-group">
+        <label class="form-label">EmailJS Public Key <span>*</span></label>
+        <input class="form-input" id="ejPublic" placeholder="Bijv. user_AbCdEfGhIjKlMnOp">
+      </div>
+      <div class="form-group">
+        <label class="form-label">EmailJS Service ID <span>*</span></label>
+        <input class="form-input" id="ejService" placeholder="Bijv. service_abc123">
+      </div>
+      <div class="form-group">
+        <label class="form-label">EmailJS Template ID <span>*</span></label>
+        <input class="form-input" id="ejTemplate" placeholder="Bijv. template_xyz789">
+      </div>
+    </div>
+
+    <!-- STAP 3: PIN -->
+    <div class="setup-step">
+      <div class="setup-step-head">
+        <div class="step-num">3</div>
+        <div><div class="step-title">Beheerderscode instellen</div><div class="step-sub">4-cijferige PIN voor de administratie</div></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Kies een 4-cijferige PIN voor de administratie <span>*</span></label>
+        <input class="form-input" id="adminPin" type="number" placeholder="Bijv. 4826" maxlength="4" pattern="[0-9]{4}" inputmode="numeric">
+      </div>
+      <div class="info-box" style="background:#fef3c7;color:#92400e">
+        ⚠️ Onthoud deze PIN goed — de werkplaatsmedewerker heeft die NIET nodig, alleen de administratie.
+      </div>
+    </div>
+
+    <button class="btn-primary" onclick="onSaveSetup()">✓ Installatie voltooien & app starten</button>
+    <p style="text-align:center;font-size:12px;color:#9aabb8;margin-top:16px">De configuratie wordt veilig opgeslagen op dit apparaat. Je hoeft dit maar één keer in te vullen.</p>
+  </div>
+  </div>`;
+}
+
+async function onSaveSetup(){
+  const fbRaw = document.getElementById('fbConfig').value.trim();
+  const ejPublic = document.getElementById('ejPublic').value.trim();
+  const ejService = document.getElementById('ejService').value.trim();
+  const ejTemplate = document.getElementById('ejTemplate').value.trim();
+  const pin = document.getElementById('adminPin').value.trim();
+
+  if(!fbRaw){ showToast('Vul de Firebase configuratie in','error'); return; }
+  if(!ejPublic||!ejService||!ejTemplate){ showToast('Vul alle EmailJS velden in','error'); return; }
+  if(!pin||pin.length!==4||isNaN(pin)){ showToast('PIN moet 4 cijfers zijn','error'); return; }
+
+  let fbCfg;
+  try{
+    // Clean up the config string
+    let clean = fbRaw.replace(/const\s+firebaseConfig\s*=\s*/,'').replace(/;?\s*$/,'').trim();
+    fbCfg = JSON.parse(clean);
+    if(!fbCfg.apiKey||!fbCfg.projectId) throw new Error('Ongeldige config');
+  }catch(e){
+    showToast('Firebase config is ongeldig. Kopieer de volledige {...} tekst.','error');
+    return;
+  }
+
+  const cfg = {
+    firebaseConfig: fbCfg,
+    emailjsPublicKey: ejPublic,
+    emailjsServiceId: ejService,
+    emailjsTemplateId: ejTemplate,
+    adminPin: pin
+  };
+
+  saveConfig(cfg);
+  state.cfg = cfg;
+  await init();
+  showToast('App succesvol ingesteld! 🎉','success');
+}
+
+// =================== LOGIN SCREEN ===================
+function renderLogin(){
+  const app = document.getElementById('app');
+  app.innerHTML = `<div class="login-bg">
+  <div class="login-logo">🔧</div>
+  <div class="login-title">${APP_TITLE}</div>
+  <div class="login-sub">Selecteer jouw rol om in te loggen</div>
+  <button class="role-btn" onclick="onLogin('werkplaats')">
+    <div class="role-btn-icon">🛠️</div>
+    <div class="role-btn-text">
+      Werkplaats
+      <span class="role-btn-sub">Meldingen invoeren & bekijken</span>
+    </div>
+  </button>
+  <button class="role-btn" onclick="onLoginAdmin()">
+    <div class="role-btn-icon">⚙️</div>
+    <div class="role-btn-text">
+      Administratie
+      <span class="role-btn-sub">Beheer & statusupdates</span>
+    </div>
+  </button>
+  <p style="color:rgba(255,255,255,0.35);font-size:11px;margin-top:32px;text-align:center">Rolas Werkplaats App • Powered by Firebase</p>
+  </div>
+  ${renderPinOverlay()}`;
+}
+
+function renderPinOverlay(){
+  if(!state.pinTarget) return '';
+  const dots = '●'.repeat(state.pinInput.length) + '○'.repeat(Math.max(0,4-state.pinInput.length));
+  return `<div class="pin-overlay" onclick="onCancelPin(event)">
+  <div class="pin-box" onclick="event.stopPropagation()">
+    <div class="pin-title">🔐 Beheerderscode</div>
+    <div class="pin-sub">Voer de 4-cijferige PIN in</div>
+    <div class="pin-display">${dots}</div>
+    <div class="pin-grid">
+      ${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k=>{
+        if(k==='') return '<div></div>';
+        if(k==='⌫') return `<button class="pin-key del" onclick="onPinKey('⌫')">⌫</button>`;
+        return `<button class="pin-key" onclick="onPinKey('${k}')">${k}</button>`;
+      }).join('')}
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">
+      <button class="btn-secondary" style="margin:0;font-size:14px" onclick="onCancelPin()">Annuleren</button>
+      <button class="btn-primary" style="font-size:14px" onclick="onSubmitPin()">OK</button>
+    </div>
+  </div>
+  </div>`;
+}
+
+function onLoginAdmin(){
+  state.pinTarget = 'admin';
+  state.pinInput = '';
+  render();
+}
+
+function onPinKey(k){
+  if(k==='⌫'){
+    state.pinInput = state.pinInput.slice(0,-1);
+  } else if(state.pinInput.length<4){
+    state.pinInput += k;
+  }
+  if(state.screen==='login') renderLogin();
+  else render();
+}
+
+function onSubmitPin(){
+  const pin = state.cfg ? state.cfg.adminPin : DEFAULT_ADMIN_PIN;
+  if(state.pinInput===pin){
+    onLogin('admin');
+  } else {
+    state.pinInput='';
+    showToast('Onjuiste PIN','error');
+    if(state.screen==='login') renderLogin();
+  }
+}
+
+function onCancelPin(e){
+  if(e && e.target!==e.currentTarget) return;
+  state.pinTarget=null;
+  state.pinInput='';
+  render();
+}
+
+function onLogin(role){
+  state.role=role;
+  state.pinTarget=null;
+  state.pinInput='';
+  state.screen='app';
+  startListeners();
+  render();
+}
+
+function onLogout(){
+  if(!confirm('Wil je uitloggen?')) return;
+  stopListeners();
+  state.role=null;
+  state.screen='login';
+  state.data={gereedschap:[],incidenten:[],bestellingen:[],agenda:[]};
+  render();
+}
+
+// =================== MAIN APP ===================
+function renderApp(){
+  const isAdmin = state.role==='admin';
+  const counts = {
+    gereedschap: state.data.gereedschap.filter(i=>i.status!=='Teruggebracht').length,
+    incidenten: state.data.incidenten.filter(i=>i.status!=='Afgerond').length,
+    bestellingen: state.data.bestellingen.filter(i=>i.status!=='Geleverd').length,
+    agenda: state.data.agenda.filter(i=>i.status!=='Gedaan').length
+  };
+
+  const app = document.getElementById('app');
+  app.innerHTML = `
+  <div class="app-header">
+    <div class="header-logo">
+      <div class="header-icon">🔧</div>
+      <div>
+        <div class="header-title">Rolas Werkplaats</div>
+        <div class="header-sub">${isAdmin?'👤 Administratie':'🛠️ Werkplaats'}</div>
+      </div>
+    </div>
+    <button class="header-role" onclick="onLogout()">Uitloggen ↩</button>
+  </div>
+
+  <div class="content-area" id="content">
+    ${renderTab()}
+  </div>
+
+  <div class="bottom-nav">
+    ${navItem('gereedschap','🔧','Gereedschap',counts.gereedschap)}
+    ${navItem('incidenten','⚠️','Incidenten',counts.incidenten)}
+    ${navItem('bestellingen','📦','Bestellingen',counts.bestellingen)}
+    ${navItem('agenda','📅','Agenda',counts.agenda)}
+  </div>
+
+  ${state.tab!=='agenda'||isAdmin ? `<button class="fab" onclick="openModal('${state.tab}')">+</button>` : ''}
+
+  ${state.modal ? renderModal() : ''}`;
+}
+
+function navItem(tab,icon,label,count){
+  const active = state.tab===tab;
+  return `<div class="nav-item${active?' active':''}" onclick="changeTab('${tab}')">
+    ${count>0?`<div class="nav-badge">${count}</div>`:''}
+    <div class="nav-pill"><div class="nav-icon">${icon}</div></div>
+    <span>${label}</span>
+  </div>`;
+}
+
+function changeTab(tab){
+  state.tab=tab;
+  render();
+}
+
+function renderTab(){
+  if(state.tab==='gereedschap') return renderGereedschap();
+  if(state.tab==='incidenten') return renderIncidenten();
+  if(state.tab==='bestellingen') return renderBestellingen();
+  if(state.tab==='agenda') return renderAgenda();
+  return '';
+}
+
+// =================== GEREEDSCHAP ===================
+const G_STATUSES = ['Gemeld','Opgehaald','In reparatie','Teruggebracht'];
+function gBadge(s){
+  const map={'Gemeld':'b-red','Opgehaald':'b-amber','In reparatie':'b-blue','Teruggebracht':'b-green'};
+  return `<span class="badge ${map[s]||'b-gray'}">${s}</span>`;
+}
+function gFlow(current){
+  return `<div class="status-flow">${G_STATUSES.map((s,i)=>{
+    const idx=G_STATUSES.indexOf(current);
+    let cls = i<idx?'done':i===idx?'current':'';
+    return (i>0?`<span class="stp-arrow">›</span>`:'') + `<span class="stp ${cls}">${s}</span>`;
+  }).join('')}</div>`;
+}
+
+function renderGereedschap(){
+  const isAdmin=state.role==='admin';
+  const filters=['Alles',...G_STATUSES];
+  const f=state.filter.gereedschap;
+  const items=state.data.gereedschap.filter(i=>f==='Alles'||i.status===f);
+
+  return `<div class="section-pad">
+    <div class="section-head">
+      <div class="section-title">Gereedschap</div>
+      <div class="section-count">${state.data.gereedschap.length} meldingen</div>
+    </div>
+    <div class="filter-row">
+      ${filters.map(ft=>`<button class="ftab${f===ft?' active':''}" onclick="setFilter('gereedschap','${ft}')">${ft}</button>`).join('')}
+    </div>
+    ${items.length===0?emptyState('🔧','Geen meldingen','Tap + om kapot gereedschap te melden'):
+      items.map(item=>gereedschapCard(item,isAdmin)).join('')}
+    <div style="height:80px"></div>
+  </div>`;
+}
+
+function gereedschapCard(item,isAdmin){
+  const ts = item.createdAt ? new Date(item.createdAt.seconds*1000).toLocaleDateString('nl-NL') : 'Onbekend';
+  return `<div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+      <div class="card-title" style="flex:1">${esc(item.naam||item.title||'Gereedschap')}</div>
+      ${gBadge(item.status)}
+    </div>
+    ${gFlow(item.status)}
+    <div class="info-grid">
+      <div class="info-cell"><div class="info-label">Gemeld door</div><div class="info-value">${esc(item.gemeldDoor||'—')}</div></div>
+      <div class="info-cell"><div class="info-label">Datum</div><div class="info-value">${ts}</div></div>
+    </div>
+    ${item.beschrijving?`<div style="font-size:13px;color:#64748b;margin-top:8px;line-height:1.4">${esc(item.beschrijving)}</div>`:''}
+    ${isAdmin ? `
+    <div style="margin-top:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <div style="font-size:12px;font-weight:600;color:#7a8fa6">Status wijzigen:</div>
+      <select class="admin-select" onchange="onStatusChange('gereedschap','${item.id}',this.value)">
+        ${G_STATUSES.map(s=>`<option value="${s}"${s===item.status?' selected':''}>${s}</option>`).join('')}
+      </select>
+      <button onclick="onDelete('gereedschap','${item.id}')" style="margin-left:auto;font-size:11px;color:#c0392b;background:none;border:none;cursor:pointer;font-family:Sora,sans-serif;font-weight:600">Verwijderen</button>
+    </div>` : (item.status==='Gemeld'?`<button class="btn-secondary" style="margin-top:10px;font-size:13px" onclick="onStatusChange('gereedschap','${item.id}','Opgehaald')">✓ Markeren als opgehaald door Burki</button>`:(item.status==='Opgehaald'?`<button class="btn-secondary" style="margin-top:10px;font-size:13px" onclick="onStatusChange('gereedschap','${item.id}','In reparatie')">✓ Markeren als in reparatie bij Burki</button>`:(item.status==='In reparatie'?`<button class="btn-secondary" style="margin-top:10px;font-size:13px" onclick="onStatusChange('gereedschap','${item.id}','Teruggebracht')">✓ Markeren als teruggebracht</button>`:'')))}
+  </div>`;
+}
+
+// =================== INCIDENTEN ===================
+const I_STATUSES = ['Open','In behandeling','Afgerond'];
+const I_ERNST = ['Laag','Middel','Hoog','Kritiek'];
+function iBadge(s){
+  const map={'Open':'b-red','In behandeling':'b-amber','Afgerond':'b-green'};
+  return `<span class="badge ${map[s]||'b-gray'}">${s}</span>`;
+}
+function eIcon(e){return {'Laag':'🟢','Middel':'🟡','Hoog':'🔴','Kritiek':'🚨'}[e]||'⚪';}
+
+function renderIncidenten(){
+  const isAdmin=state.role==='admin';
+  const filters=['Alles',...I_STATUSES];
+  const f=state.filter.incidenten;
+  const items=state.data.incidenten.filter(i=>f==='Alles'||i.status===f);
+
+  return `<div class="section-pad">
+    <div class="section-head">
+      <div class="section-title">Incidenten</div>
+      <div class="section-count">${state.data.incidenten.length} meldingen</div>
+    </div>
+    <div class="filter-row">
+      ${filters.map(ft=>`<button class="ftab${f===ft?' active':''}" onclick="setFilter('incidenten','${ft}')">${ft}</button>`).join('')}
+    </div>
+    ${items.length===0?emptyState('⚠️','Geen incidenten','Tap + om een incident te melden'):
+      items.map(item=>incidentCard(item,isAdmin)).join('')}
+    <div style="height:80px"></div>
+  </div>`;
+}
+
+function incidentCard(item,isAdmin){
+  const ts = item.createdAt ? new Date(item.createdAt.seconds*1000).toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric'}) : '—';
+  return `<div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+      <div style="flex:1">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
+          <span style="font-size:14px">${eIcon(item.ernst)}</span>
+          <span style="font-size:11px;font-weight:600;color:#7a8fa6">${esc(item.ernst||'—')}</span>
+        </div>
+        <div class="card-title">${esc(item.title||'Incident')}</div>
+      </div>
+      ${iBadge(item.status)}
+    </div>
+    ${item.beschrijving?`<div style="font-size:13px;color:#64748b;margin:8px 0;line-height:1.45">${esc(item.beschrijving)}</div>`:''}
+    <div class="info-grid">
+      <div class="info-cell"><div class="info-label">Gemeld door</div><div class="info-value">${esc(item.gemeldDoor||'—')}</div></div>
+      <div class="info-cell"><div class="info-label">Datum</div><div class="info-value">${ts}</div></div>
+    </div>
+    ${item.locatie?`<div style="font-size:12px;color:#7a8fa6;margin-top:4px">📍 ${esc(item.locatie)}</div>`:''}
+    ${isAdmin ? `
+    <div style="margin-top:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <div style="font-size:12px;font-weight:600;color:#7a8fa6">Status:</div>
+      <select class="admin-select" onchange="onStatusChange('incidenten','${item.id}',this.value)">
+        ${I_STATUSES.map(s=>`<option value="${s}"${s===item.status?' selected':''}>${s}</option>`).join('')}
+      </select>
+      <button onclick="onDelete('incidenten','${item.id}')" style="margin-left:auto;font-size:11px;color:#c0392b;background:none;border:none;cursor:pointer;font-family:Sora,sans-serif;font-weight:600">Verwijderen</button>
+    </div>` : ''}
+  </div>`;
+}
+
+// =================== BESTELLINGEN ===================
+const B_STATUSES = ['Aangevraagd','In bestelling','Geleverd'];
+function bBadge(s){
+  const map={'Aangevraagd':'b-red','In bestelling':'b-blue','Geleverd':'b-green'};
+  return `<span class="badge ${map[s]||'b-gray'}">${s}</span>`;
+}
+function bFlow(current){
+  return `<div class="status-flow">${B_STATUSES.map((s,i)=>{
+    const idx=B_STATUSES.indexOf(current);
+    let cls = i<idx?'done':i===idx?'current':'';
+    return (i>0?`<span class="stp-arrow">›</span>`:'') + `<span class="stp ${cls}">${s}</span>`;
+  }).join('')}</div>`;
+}
+
+function renderBestellingen(){
+  const isAdmin=state.role==='admin';
+  const filters=['Alles',...B_STATUSES];
+  const f=state.filter.bestellingen;
+  const items=state.data.bestellingen.filter(i=>f==='Alles'||i.status===f);
+
+  return `<div class="section-pad">
+    <div class="section-head">
+      <div class="section-title">Bestellingen</div>
+      <div class="section-count">${state.data.bestellingen.length} aanvragen</div>
+    </div>
+    <div class="filter-row">
+      ${filters.map(ft=>`<button class="ftab${f===ft?' active':''}" onclick="setFilter('bestellingen','${ft}')">${ft}</button>`).join('')}
+    </div>
+    ${items.length===0?emptyState('📦','Geen bestellingen','Tap + om een bestelverzoek in te dienen'):
+      items.map(item=>bestellingCard(item,isAdmin)).join('')}
+    <div style="height:80px"></div>
+  </div>`;
+}
+
+function bestellingCard(item,isAdmin){
+  const ts = item.createdAt ? new Date(item.createdAt.seconds*1000).toLocaleDateString('nl-NL') : '—';
+  return `<div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+      <div style="flex:1">
+        <div class="card-title">${esc(item.artikel||'Artikel')}</div>
+        <div style="font-size:13px;color:#7a8fa6;margin-top:2px">Aantal: <strong style="color:#0c2340">${esc(String(item.aantal||1))}</strong> ${esc(item.eenheid||'stuks')}</div>
+      </div>
+      ${bBadge(item.status)}
+    </div>
+    ${bFlow(item.status)}
+    <div class="info-grid">
+      <div class="info-cell"><div class="info-label">Aangevraagd door</div><div class="info-value">${esc(item.aangevraagdDoor||'—')}</div></div>
+      <div class="info-cell"><div class="info-label">Datum</div><div class="info-value">${ts}</div></div>
+    </div>
+    ${item.opmerking?`<div style="font-size:13px;color:#64748b;margin-top:8px">${esc(item.opmerking)}</div>`:''}
+    ${isAdmin ? `
+    <div style="margin-top:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <div style="font-size:12px;font-weight:600;color:#7a8fa6">Status:</div>
+      <select class="admin-select" onchange="onStatusChange('bestellingen','${item.id}',this.value)">
+        ${B_STATUSES.map(s=>`<option value="${s}"${s===item.status?' selected':''}>${s}</option>`).join('')}
+      </select>
+      <button onclick="onDelete('bestellingen','${item.id}')" style="margin-left:auto;font-size:11px;color:#c0392b;background:none;border:none;cursor:pointer;font-family:Sora,sans-serif;font-weight:600">Verwijderen</button>
+    </div>` : ''}
+  </div>`;
+}
+
+// =================== AGENDA ===================
+function renderAgenda(){
+  const isAdmin=state.role==='admin';
+  const today=new Date();
+  const todayStr=today.toDateString();
+
+  const items=[...state.data.agenda].sort((a,b)=>{
+    const da=a.datum?new Date(a.datum):new Date(9e15);
+    const db=b.datum?new Date(b.datum):new Date(9e15);
+    return da-db;
+  });
+
+  // Group by date
+  const groups={};
+  items.forEach(item=>{
+    const d=item.datum?new Date(item.datum+'T00:00:00'):null;
+    let key='Geen datum';
+    if(d){
+      if(d.toDateString()===todayStr) key='📅 Vandaag';
+      else if(d.toDateString()===new Date(Date.now()+86400000).toDateString()) key='Morgen';
+      else key=d.toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long'});
+    }
+    if(!groups[key]) groups[key]=[];
+    groups[key].push(item);
+  });
+
+  const html=Object.entries(groups).map(([day,dayItems])=>`
+    <div class="agenda-day">${day}</div>
+    <div style="padding:0 16px">
+    ${dayItems.map(item=>{
+      const isDone=item.status==='Gedaan';
+      return `<div class="card" style="opacity:${isDone?0.5:1}">
+        <div style="display:flex;align-items:flex-start;gap:12px">
+          <div class="agenda-dot ${item.prioriteit==='Urgent'?'urgent':isDone?'done':'normal'}" style="margin-top:4px"></div>
+          <div style="flex:1">
+            <div style="font-size:15px;font-weight:700;color:#0c2340;${isDone?'text-decoration:line-through':''}">${esc(item.title)}</div>
+            ${item.beschrijving?`<div style="font-size:13px;color:#64748b;margin-top:4px;line-height:1.4">${esc(item.beschrijving)}</div>`:''}
+            <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+              <span class="badge ${item.prioriteit==='Urgent'?'b-red':'b-amber'}" style="font-size:10px">${esc(item.prioriteit||'Normaal')}</span>
+              <span class="badge ${isDone?'b-green':'b-gray'}" style="font-size:10px">${esc(item.status||'Te doen')}</span>
+            </div>
+          </div>
+          ${isAdmin||true?`<div style="display:flex;gap:6px">
+            ${!isDone?`<button onclick="onStatusChange('agenda','${item.id}','Gedaan')" style="background:#d1fae5;border:none;border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer;font-family:Sora,sans-serif;font-weight:600;color:#065f46">✓ Gedaan</button>`:''}
+            ${isAdmin?`<button onclick="onDelete('agenda','${item.id}')" style="background:#fee2e2;border:none;border-radius:8px;padding:6px 8px;font-size:12px;cursor:pointer;color:#c0392b">✕</button>`:''}
+          </div>`:''}
+        </div>
+      </div>`;
+    }).join('')}
+    </div>
+  `).join('');
+
+  return `<div class="section-pad">
+    <div class="section-head">
+      <div class="section-title">Agenda</div>
+      <div class="section-count">${state.data.agenda.filter(i=>i.status!=='Gedaan').length} open punten</div>
+    </div>
+    ${items.length===0?emptyState('📅','Geen agendapunten',isAdmin?'Tap + om een actiepunt toe te voegen':'Nog geen actiepunten aangemaakt'):html}
+    <div style="height:80px"></div>
+  </div>`;
+}
+
+// =================== MODAL ===================
+function openModal(type){
+  state.modal = type;
+  render();
+}
+
+function closeModal(){
+  state.modal = null;
+  render();
+}
+
+function renderModal(){
+  const type=state.modal;
+  let content='';
+  if(type==='gereedschap') content=modalGereedschap();
+  else if(type==='incidenten') content=modalIncident();
+  else if(type==='bestellingen') content=modalBestelling();
+  else if(type==='agenda') content=modalAgenda();
+
+  return `<div class="modal-overlay" onclick="onModalOverlayClick(event)">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    ${content}
+    <button class="btn-secondary" onclick="closeModal()">Annuleren</button>
+  </div>
+  </div>`;
+}
+
+function onModalOverlayClick(e){
+  if(e.target===e.currentTarget) closeModal();
+}
+
+function modalGereedschap(){
+  return `<div class="modal-title">🔧 Kapot gereedschap melden</div>
+  <div class="form-group"><label class="form-label">Naam gereedschap <span>*</span></label>
+  <input class="form-input" id="m_naam" placeholder="Bijv. Haakse slijper, Boormachine..."></div>
+  <div class="form-group"><label class="form-label">Jouw naam <span>*</span></label>
+  <input class="form-input" id="m_gemeldDoor" placeholder="Voornaam achternaam"></div>
+  <div class="form-group"><label class="form-label">Beschrijving van het probleem</label>
+  <textarea class="form-textarea" id="m_beschrijving" placeholder="Wat is er kapot? Wat merk je aan het gereedschap?"></textarea></div>
+  <button class="btn-primary" onclick="submitGereedschap()">Melding versturen</button>`;
+}
+
+async function submitGereedschap(){
+  const naam=v('m_naam'), gemeldDoor=v('m_gemeldDoor'), beschrijving=v('m_beschrijving');
+  if(!naam||!gemeldDoor){ showToast('Vul alle verplichte velden in','error'); return; }
+  try{
+    await addDoc('gereedschap',{naam,gemeldDoor,beschrijving,status:'Gemeld'});
+    await sendEmail(
+      `🔧 Nieuw kapot gereedschap: ${naam}`,
+      `Er is een nieuwe melding van kapot gereedschap ingediend.\n\nGereedschap: ${naam}\nGemeld door: ${gemeldDoor}\nBeschrijving: ${beschrijving||'—'}\nStatus: Gemeld\n\nBekijk de melding in de Rolas Werkplaats App.`
+    );
+    closeModal();
+    showToast('Melding verstuurd! ✓','success');
+  }catch(e){ showToast('Fout: '+e.message,'error'); }
+}
+
+function modalIncident(){
+  return `<div class="modal-title">⚠️ Incident melden</div>
+  <div class="form-group"><label class="form-label">Omschrijving van het incident <span>*</span></label>
+  <input class="form-input" id="m_title" placeholder="Korte omschrijving..."></div>
+  <div class="form-group"><label class="form-label">Jouw naam <span>*</span></label>
+  <input class="form-input" id="m_gemeldDoor" placeholder="Voornaam achternaam"></div>
+  <div class="form-group"><label class="form-label">Ernst <span>*</span></label>
+  <select class="form-select" id="m_ernst">
+    ${I_ERNST.map(e=>`<option>${e}</option>`).join('')}
+  </select></div>
+  <div class="form-group"><label class="form-label">Locatie</label>
+  <input class="form-input" id="m_locatie" placeholder="Waar vond het incident plaats?"></div>
+  <div class="form-group"><label class="form-label">Gedetailleerde beschrijving</label>
+  <textarea class="form-textarea" id="m_beschrijving" placeholder="Wat is er precies gebeurd? Zijn er gewonden? Welke schade?"></textarea></div>
+  <button class="btn-primary" onclick="submitIncident()">Incident melden</button>`;
+}
+
+async function submitIncident(){
+  const title=v('m_title'), gemeldDoor=v('m_gemeldDoor'), ernst=v('m_ernst'), locatie=v('m_locatie'), beschrijving=v('m_beschrijving');
+  if(!title||!gemeldDoor){ showToast('Vul alle verplichte velden in','error'); return; }
+  try{
+    await addDoc('incidenten',{title,gemeldDoor,ernst,locatie,beschrijving,status:'Open'});
+    await sendEmail(
+      `⚠️ INCIDENT gemeld: ${title} [${ernst}]`,
+      `Er is een nieuw incident gemeld in de werkplaats.\n\n🚨 ERNST: ${ernst}\n\nIncident: ${title}\nGemeld door: ${gemeldDoor}\nLocatie: ${locatie||'—'}\nBeschrijving: ${beschrijving||'—'}\nStatus: Open\n\nActie vereist! Bekijk de melding in de Rolas Werkplaats App.`
+    );
+    closeModal();
+    showToast('Incident gemeld! We nemen contact op.','success');
+  }catch(e){ showToast('Fout: '+e.message,'error'); }
+}
+
+function modalBestelling(){
+  return `<div class="modal-title">📦 Bestelverzoek indienen</div>
+  <div class="form-group"><label class="form-label">Artikel <span>*</span></label>
+  <select class="form-select" id="m_artikel">
+    <option value="">— Selecteer artikel —</option>
+    ${ARTIKELEN.map(a=>`<option>${esc(a)}</option>`).join('')}
+  </select></div>
+  <div class="form-group"><label class="form-label">Jouw naam <span>*</span></label>
+  <input class="form-input" id="m_aangevraagdDoor" placeholder="Voornaam achternaam"></div>
+  <div class="form-group"><label class="form-label">Aantal <span>*</span></label>
+  <input class="form-input" id="m_aantal" type="number" min="1" value="1" inputmode="numeric"></div>
+  <div class="form-group"><label class="form-label">Eenheid</label>
+  <select class="form-select" id="m_eenheid">
+    <option>stuks</option><option>dozen</option><option>pakken</option><option>rollen</option><option>liter</option><option>meter</option><option>kilogram</option>
+  </select></div>
+  <div class="form-group"><label class="form-label">Opmerking</label>
+  <textarea class="form-textarea" id="m_opmerking" placeholder="Extra informatie, specifieke maat, kleur, etc..." style="min-height:70px"></textarea></div>
+  <button class="btn-primary" onclick="submitBestelling()">Bestelverzoek indienen</button>`;
+}
+
+async function submitBestelling(){
+  const artikel=v('m_artikel'), aangevraagdDoor=v('m_aangevraagdDoor'), aantal=v('m_aantal'), eenheid=v('m_eenheid'), opmerking=v('m_opmerking');
+  if(!artikel||!aangevraagdDoor||!aantal){ showToast('Vul alle verplichte velden in','error'); return; }
+  try{
+    await addDoc('bestellingen',{artikel,aangevraagdDoor,aantal:parseInt(aantal),eenheid,opmerking,status:'Aangevraagd'});
+    await sendEmail(
+      `📦 Nieuw bestelverzoek: ${artikel}`,
+      `Er is een nieuw bestelverzoek ingediend.\n\nArtikel: ${artikel}\nAantal: ${aantal} ${eenheid}\nAangevraagd door: ${aangevraagdDoor}\nOpmerking: ${opmerking||'—'}\nStatus: Aangevraagd\n\nBekijk en verwerk de bestelling in de Rolas Werkplaats App.`
+    );
+    closeModal();
+    showToast('Bestelverzoek ingediend! ✓','success');
+  }catch(e){ showToast('Fout: '+e.message,'error'); }
+}
+
+function modalAgenda(){
+  const today=new Date().toISOString().slice(0,10);
+  return `<div class="modal-title">📅 Actiepunt toevoegen</div>
+  <div class="form-group"><label class="form-label">Actiepunt <span>*</span></label>
+  <input class="form-input" id="m_title" placeholder="Bijv. Veiligheidsinspectie uitvoeren..."></div>
+  <div class="form-group"><label class="form-label">Datum <span>*</span></label>
+  <input class="form-input" id="m_datum" type="date" value="${today}"></div>
+  <div class="form-group"><label class="form-label">Beschrijving</label>
+  <textarea class="form-textarea" id="m_beschrijving" placeholder="Extra toelichting..." style="min-height:70px"></textarea></div>
+  <div class="form-group"><label class="form-label">Prioriteit</label>
+  <select class="form-select" id="m_prioriteit">
+    <option>Normaal</option><option>Urgent</option>
+  </select></div>
+  <button class="btn-primary" onclick="submitAgenda()">Actiepunt toevoegen</button>`;
+}
+
+async function submitAgenda(){
+  const title=v('m_title'), datum=v('m_datum'), beschrijving=v('m_beschrijving'), prioriteit=v('m_prioriteit');
+  if(!title||!datum){ showToast('Vul de verplichte velden in','error'); return; }
+  try{
+    await addDoc('agenda',{title,datum,beschrijving,prioriteit,status:'Te doen'});
+    closeModal();
+    showToast('Actiepunt toegevoegd! ✓','success');
+  }catch(e){ showToast('Fout: '+e.message,'error'); }
+}
+
+// =================== ACTIONS ===================
+async function onStatusChange(col, id, newStatus){
+  try{
+    await updateDoc(col, id, {status: newStatus});
+    const item = state.data[col].find(i=>i.id===id);
+    if(item && col!=='agenda'){
+      await sendEmail(
+        `🔄 Status gewijzigd: ${item.naam||item.title||item.artikel||'Item'} → ${newStatus}`,
+        `De status van een melding is gewijzigd.\n\nType: ${col}\nNaam: ${item.naam||item.title||item.artikel||'—'}\nNieuwe status: ${newStatus}\n\nBekijk de details in de Rolas Werkplaats App.`
+      );
+    }
+    showToast(`Status gewijzigd naar: ${newStatus}`,'success');
+  }catch(e){ showToast('Fout bij opslaan','error'); }
+}
+
+async function onDelete(col, id){
+  if(!confirm('Wil je dit item verwijderen?')) return;
+  try{
+    await deleteDoc(col, id);
+    showToast('Verwijderd','success');
+  }catch(e){ showToast('Fout bij verwijderen','error'); }
+}
+
+// =================== HELPERS ===================
+function setFilter(tab, f){
+  state.filter[tab]=f;
+  document.getElementById('content').innerHTML=renderTab();
+}
+
+function v(id){ const el=document.getElementById(id); return el?el.value.trim():''; }
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function emptyState(icon,text,sub){
+  return `<div class="empty-state"><div class="empty-icon">${icon}</div><div class="empty-text">${text}</div><div class="empty-sub">${sub}</div></div>`;
+}
+
+let toastTimer;
+function showToast(msg, type=''){
+  const el=document.getElementById('toast');
+  if(!el) return;
+  el.textContent=msg;
+  el.className='toast '+(type||'');
+  void el.offsetWidth;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>{ el.classList.remove('show'); }, 2800);
+}
+
+// =================== START ===================
+init();
+</script>
+</body>
+</html>
